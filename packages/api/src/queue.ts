@@ -49,18 +49,19 @@ function mapStatus(bullStatus: string | null): JobStatus {
   }
 }
 
-function fromBullJob(j: BullJob<JobData>) {
+async function fromBullJob(j: BullJob<JobData>) {
+  const status = mapStatus(await j.getState());
   return {
     taskId: j.id!,
     userId: j.data.userId,
     conversationId: j.data.conversationId,
     prompt: j.data.prompt,
     mode: j.data.mode,
-    status: mapStatus(j.finishedOn ? "completed" : j.failedReason ? "failed" : "queued"),
+    status,
     result: j.returnvalue?.result,
-    error: j.failedReason,
+    error: status === "failed" ? j.failedReason : undefined,
     createdAt: j.timestamp,
-    updatedAt: j.processedOn || j.timestamp,
+    updatedAt: j.finishedOn || j.processedOn || j.timestamp,
   };
 }
 
@@ -99,8 +100,6 @@ export class JobQueue {
     const job = await q.getJob(taskId);
     if (!job) return undefined;
 
-    // Determine actual status
-    const state = await job.getState();
     return fromBullJob(job);
   }
 
@@ -113,7 +112,7 @@ export class JobQueue {
       ["completed", "failed", "active", "delayed", "waiting", "waiting-children"];
 
     const jobs = await q.getJobs(allStates, 0, 50);
-    return jobs.map(fromBullJob).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return (await Promise.all(jobs.map(fromBullJob))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }
 
   /** Number of waiting jobs. */
