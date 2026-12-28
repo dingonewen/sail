@@ -98,7 +98,7 @@ Sail auto-generates tools from Mastra's workspace — filesystem, sandbox, searc
 | **ObservationalMemory** | Auto-compacts long conversations |
 | **SemanticRecall** | Vector search — finds relevant past messages by meaning |
 
-- All three processors enabled
+- Working memory is enabled. Observational memory requires a configured chat model. Semantic recall currently supports OpenAI and Google.
 - Compaction uses the same model as the agent
 - Embedder auto-detected from provider (OpenAI → text-embedding-3-small, Google → gemini-embedding-001)
 - Disable semantic recall with `SAIL_SEMANTIC_RECALL=false`
@@ -239,7 +239,7 @@ Options:
 pnpm install
 pnpm build
 pnpm typecheck
-pnpm test          # 23 tests across 3 packages
+pnpm test
 ```
 
 ## Config
