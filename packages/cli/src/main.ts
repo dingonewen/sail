@@ -99,7 +99,7 @@ async function main() {
 
   // Wire approval flags
   if (options.approve) controller.setAutoApprove(true);
-  if (options.noApprove) controller.setAutoDeny(true);
+  if (options.approve === false) controller.setAutoDeny(true);
 
   // Wire observability flag
   if (options.obs) {
@@ -122,7 +122,7 @@ async function main() {
   // ---- Non-interactive mode (-p) ----
   if (options.print) {
     // Auto-approve in non-interactive mode (no user to prompt)
-    controller.setAutoApprove(true);
+    controller.setAutoApprove(options.approve !== false);
     const prompt = messages.join(" ") || "Hello";
     const fullPrompt = contextPrefix + prompt;
     console.log(c.subtext0("Thinking..."));
@@ -203,7 +203,7 @@ async function main() {
         const result = await promptApproval(tool.name, tool.args as Record<string, unknown>);
         renderer.startSpinner();
         if (result === "approve-all") {
-          controller.setAutoApprove(true);
+          controller.setAutoApprove(options.approve !== false);
           return true;
         }
         return result === "approve";

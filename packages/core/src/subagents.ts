@@ -20,6 +20,14 @@ export function createSubagents(
     model: process.env.SAIL_MODEL || "anthropic/claude-sonnet-4-6",
   };
 
+  const readOnlyHooks: NonNullable<ConstructorParameters<typeof Agent>[0]["hooks"]> = {
+    beforeToolCall: ({ toolName }) => {
+      if (!Object.hasOwn(readOnlyTools, toolName) && !["skill", "skill_search", "skill_read"].includes(toolName)) {
+        return { proceed: false, output: { error: "Read-only agent" } };
+      }
+    },
+  };
+
   return {
     "code-reviewer": new Agent({
       ...baseConfig,
@@ -33,6 +41,7 @@ export function createSubagents(
       instructions: `
 You are a senior code reviewer. Use the \`skill\` tool to load the code-review skill for your full review checklist and output format. Be thorough — focus on correctness and security first.
       `,
+      hooks: readOnlyHooks,
       tools: readOnlyTools,
       workspace,
       memory,
@@ -50,6 +59,7 @@ You are a senior code reviewer. Use the \`skill\` tool to load the code-review s
       instructions: `
 You are a codebase navigator. Use the \`skill\` tool to load the code-exploration skill for your search strategy and output format. Understand thoroughly — don't guess.
       `,
+      hooks: readOnlyHooks,
       tools: readOnlyTools,
       workspace,
       memory,

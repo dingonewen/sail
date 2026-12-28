@@ -1,0 +1,45 @@
+import { expect, it, vi } from "vitest";
+import { Agent } from "@mastra/core/agent";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { SailController } from "../src/controller.js";
+
+const { stream, generate } = vi.hoisted(() => ({
+  stream: vi.fn().mockResolvedValue({ textStream: [] }),
+  generate: vi.fn().mockResolvedValue({ text: "" }),
+}));
+vi.mock("../src/agent.js", () => ({ getAgent: async () => ({ stream, generate }) }));
+
+it("returns a denied tool result and allows the turn to continue", async () => {
+  const controller = new SailController();
+  await controller.stream("hi", { onApprovalRequired: async () => false });
+  const execute = vi.fn().mockResolvedValue("executed");
+  const agent = new Agent({
+    id: "test", name: "test", instructions: "test",
+    model: {
+      specificationVersion: "v2", provider: "test", modelId: "test", supportedUrls: {},
+      doGenerate: async () => ({
+        content: [{ type: "tool-call", toolCallId: "one", toolName: "test_action", input: "{}" }],
+        finishReason: "tool-calls", usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, warnings: [],
+      }),
+      doStream: async () => { throw new Error("Unexpected streaming request"); },
+    },
+    tools: { test_action: createTool({ id: "test_action", description: "test", inputSchema: z.object({}), execute }) },
+  });
+  const hooks = stream.mock.lastCall![1].hooks;
+  const response = await agent.generate("call test_action", { hooks, maxSteps: 1 });
+  expect(JSON.stringify(response.toolResults)).toContain("Tool denied: test_action");
+  expect(execute).not.toHaveBeenCalled();
+  expect(await hooks.beforeToolCall({ toolName: "mastra_workspace_read_file" })).toBeUndefined();
+});
+
+it("blocks writes and delegation in plan mode even with auto-approval", async () => {
+  const controller = new SailController();
+  controller.switchMode("plan");
+  controller.setAutoApprove(true);
+  await controller.generate("plan");
+  const hook = generate.mock.lastCall![1].hooks.beforeToolCall;
+  for (const toolName of ["mastra_workspace_mkdir", "agent-code-fixer", "mastra_workspace_execute_command"]) {
+    expect(await hook({ toolName })).toMatchObject({ proceed: false });
+  }
+});

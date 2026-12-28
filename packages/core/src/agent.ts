@@ -44,12 +44,10 @@ const READ_ONLY_TOOLS = new Set([
   "mastra_workspace_grep",
   "mastra_workspace_list_files",
   "mastra_workspace_file_stat",
-  "mastra_workspace_mkdir",
   "mastra_workspace_search",
   "mastra_workspace_get_process_output",
   "web_fetch",
   "recall",
-  "retain",
 ]);
 
 export async function getAgent(): Promise<Agent> {

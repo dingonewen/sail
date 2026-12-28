@@ -42,11 +42,6 @@ export function createSailWorkspace(options?: {
     skills: [
       process.env.SAIL_SKILLS_DIR || resolve(import.meta.dirname, "..", "skills"),
     ],
-    tools: {
-      // Approval is handled at the controller level via requireToolApproval,
-      // which intercepts dangerous tools BEFORE execution and prompts the user.
-      // This avoids double-pause (Mastra tool-level approval + our stream-level check).
-    },
   });
 
   return _workspace;

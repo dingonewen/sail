@@ -3,12 +3,11 @@ import { recordToolCall, recordModelTurn, recordDelegation, recordError, flushOb
 
 export type AgentMode = "chat" | "plan" | "build";
 
-/** Tools that should always require user approval */
-const DANGEROUS_TOOLS = new Set([
-  "mastra_workspace_write_file",
-  "mastra_workspace_edit_file",
-  "mastra_workspace_delete",
-  "mastra_workspace_execute_command",
+// Only these calls can run without granting additional capabilities.
+const READ_TOOLS = new Set([
+  "mastra_workspace_read_file", "mastra_workspace_grep", "mastra_workspace_list_files",
+  "mastra_workspace_file_stat", "mastra_workspace_search", "skill", "skill_read", "skill_search",
+  "recall",
 ]);
 
 const MODE_INSTRUCTIONS: Record<AgentMode, string> = {
@@ -61,6 +60,18 @@ export class SailController {
     this.autoDeny = enabled;
   }
 
+  private toolHooks(ask?: StreamCallbacks["onApprovalRequired"]) {
+    return {
+      beforeToolCall: async ({ toolName, input }: { toolName: string; input: unknown }) => {
+        if (READ_TOOLS.has(toolName)) return;
+        const allowed = this.currentMode !== "plan" && !this.autoDeny &&
+          (this.autoApprove || Boolean(await ask?.({ name: toolName, args: input })));
+        recordToolCall(toolName, input ?? {}, allowed ? "approved" : "denied", 0, allowed);
+        if (!allowed) return { proceed: false as const, output: { error: `Tool denied: ${toolName}` } };
+      },
+    };
+  }
+
   private defaultMaxSteps(): number {
     return this.currentMode === "chat" ? 10 : this.currentMode === "plan" ? 15 : 25;
   }
@@ -106,22 +117,7 @@ export class SailController {
         memory: { resource, thread: threadId },
         maxSteps,
         toolCallConcurrency: 5,
-        requireToolApproval: async (ctx) => {
-              if (this.autoApprove) return false;
-              if (this.autoDeny) throw new Error("auto-deny: all tool calls blocked");
-              if (!DANGEROUS_TOOLS.has(ctx.toolName)) return false;
-              if (!onApprovalRequired) return false;
-              const t = Date.now();
-              const approved = await onApprovalRequired({
-                name: ctx.toolName,
-                args: ctx.args ?? {},
-              });
-              recordToolCall(ctx.toolName, ctx.args, approved ? "approved" : "denied", Date.now() - t, approved);
-              if (!approved) {
-                throw new Error(`User denied tool call: ${ctx.toolName}`);
-              }
-              return false;
-            },
+        hooks: this.toolHooks(onApprovalRequired),
         delegation: onDelegationStart || onDelegationComplete ? {
           onDelegationStart: async (ctx: any) => {
             onDelegationStart?.(ctx.primitiveId ?? "unknown", ctx.prompt ?? "");
@@ -196,6 +192,7 @@ export class SailController {
 
     const agent = await getAgent();
     const result = await agent.generate(fullPrompt, {
+      hooks: this.toolHooks(),
       memory: { resource, thread: threadId },
       maxSteps,
     });
