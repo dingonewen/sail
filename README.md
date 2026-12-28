@@ -65,14 +65,14 @@ Supervisor (Sail)
 Long-form agent instructions extracted from system prompts into lazy-loaded `SKILL.md` files. Supervisor prompt went from ~30 lines to ~11 (saving ~400 tokens/turn). Skills load via Mastra's auto-generated `skill`/`skill_search`/`skill_read` tools.
 
 ```
-~/.sail/skills/
+packages/core/skills/
   orchestration/SKILL.md   — delegation rules & routing logic
   code-review/SKILL.md      — review checklist & severity format
   code-exploration/SKILL.md — search strategy & architecture tracing
   code-fixing/SKILL.md      — edit workflow & verification steps
 ```
 
-Users can add custom skills by dropping SKILL.md files into the directory. Override with `SAIL_SKILLS_DIR`.
+Set `SAIL_SKILLS_DIR` to load skills from a custom directory.
 
 ### Workspace Tools
 

@@ -16,6 +16,7 @@ RUN pnpm install --frozen-lockfile
 
 # Copy source
 COPY packages/core/src packages/core/src/
+COPY packages/core/skills packages/core/skills/
 COPY packages/worker/src packages/worker/src/
 
 # Build
