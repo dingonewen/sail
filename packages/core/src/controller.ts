@@ -35,6 +35,8 @@ export interface StreamCallbacks {
 }
 
 export class SailController {
+  constructor(private readonly options: { allowedTools?: string[]; excludedTools?: string[] } = {}) {}
+
   private currentMode: AgentMode = "chat";
   private autoApprove = false;
   private autoDeny = false;
@@ -63,6 +65,15 @@ export class SailController {
   private toolHooks(ask?: StreamCallbacks["onApprovalRequired"]) {
     return {
       beforeToolCall: async ({ toolName, input }: { toolName: string; input: unknown }) => {
+        const { allowedTools, excludedTools } = this.options;
+        // Only direct tools can honor a per-tool CLI filter.
+        const directTool = READ_TOOLS.has(toolName) || toolName.startsWith("mastra_workspace_") ||
+          toolName === "web_fetch" || toolName === "retain";
+        const filtered = (allowedTools && !allowedTools.includes(toolName)) ||
+          excludedTools?.includes(toolName) || ((allowedTools || excludedTools) && !directTool);
+        if (filtered) {
+          return { proceed: false as const, output: { error: `Tool filtered: ${toolName}` } };
+        }
         if (READ_TOOLS.has(toolName)) return;
         const allowed = this.currentMode !== "plan" && !this.autoDeny &&
           (this.autoApprove || Boolean(await ask?.({ name: toolName, args: input })));

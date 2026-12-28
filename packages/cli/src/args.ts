@@ -78,10 +78,6 @@ export function parseArgs(argv: string[]) {
       "Comma-separated denylist of tool names to disable"
     )
     .option(
-      "--thinking <level>",
-      "Set thinking level: off, minimal, low, medium, high, xhigh, max"
-    )
-    .option(
       "--no-context-files",
       "Disable AGENTS.md and CLAUDE.md discovery and loading"
     )

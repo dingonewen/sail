@@ -116,7 +116,7 @@ Sail auto-generates tools from Mastra's workspace — filesystem, sandbox, searc
 
 - `[A]` approve one call, `[D]` deny, `[Y]` approve all for the rest of the session
 - CLI flags: `--approve` (auto-allow), `--no-approve` (auto-deny)
-- `-p` mode auto-approves (no user to prompt)
+- Print mode auto-approves unless `--no-approve` is supplied. Plan mode blocks calls outside its read-only list. Tool filters use exact tool names and also disable delegation.
 
 ### Observability
 
@@ -279,7 +279,6 @@ Options:
   --no-session                  Ephemeral (don't save)
   --tools <tools>               Comma-separated tool allowlist
   --exclude-tools <tools>       Comma-separated tool denylist
-  --thinking <level>            off, minimal, low, medium, high, xhigh, max
   --approve, -a                 Auto-approve all dangerous tools
   --no-approve                  Deny all dangerous tools
   --no-context-files            Disable AGENTS.md / CLAUDE.md loading

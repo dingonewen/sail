@@ -95,7 +95,11 @@ async function main() {
     }
   }
 
-  const controller = new SailController();
+  const toolNames = (value?: string) => value?.split(",").map(name => name.trim());
+  const controller = new SailController({
+    allowedTools: toolNames(options.tools),
+    excludedTools: toolNames(options.excludeTools),
+  });
 
   // Wire approval flags
   if (options.approve) controller.setAutoApprove(true);
@@ -108,7 +112,7 @@ async function main() {
 
   // Load context files unless disabled
   let contextPrefix = "";
-  if (!options.noContextFiles) {
+  if (options.contextFiles !== false) {
     const { agentsMd, systemPrompt } = loadContextFiles(process.cwd());
     if (agentsMd.length > 0) {
       contextPrefix =

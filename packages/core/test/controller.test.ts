@@ -43,3 +43,12 @@ it("blocks writes and delegation in plan mode even with auto-approval", async ()
     expect(await hook({ toolName })).toMatchObject({ proceed: false });
   }
 });
+
+it("filters tools and delegated calls on the noninteractive path", async () => {
+  const controller = new SailController({ excludedTools: ["mastra_workspace_read_file"] });
+  controller.setAutoApprove(true);
+  await controller.generate("hi");
+  const hook = generate.mock.lastCall![1].hooks.beforeToolCall;
+  expect(await hook({ toolName: "mastra_workspace_read_file" })).toMatchObject({ proceed: false });
+  expect(await hook({ toolName: "agent-code-fixer" })).toMatchObject({ proceed: false });
+});
