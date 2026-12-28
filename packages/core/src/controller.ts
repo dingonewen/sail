@@ -73,6 +73,7 @@ export class SailController {
   async stream(
     prompt: string,
     options: {
+      abortSignal?: AbortSignal;
       resource?: string;
       thread?: string;
       maxSteps?: number;
@@ -101,6 +102,7 @@ export class SailController {
       const agent = await getAgent();   // get supervisor
       const mastraStream = await agent.stream(fullPrompt, {
         untilIdle: true,
+        abortSignal: options.abortSignal,
         memory: { resource, thread: threadId },
         maxSteps,
         toolCallConcurrency: 5,
