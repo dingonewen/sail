@@ -244,7 +244,7 @@ A `~/.sail/config.json` with a provider and optionally OTLP:
 
 ### Sessions
 
-Tree-structured — branch from any point:
+Sessions form a tree. A fork copies the parent thread’s current message history into an independent thread and records its parent in the session tree.
 
 ```
 ● abc12345  Add login feature         Jul 14

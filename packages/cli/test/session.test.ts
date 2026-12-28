@@ -1,15 +1,24 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, beforeAll, vi } from "vitest";
 import { createSession, getSession, forkSession, listSessions, touchSession, getLastSession, type SessionMeta } from "../src/session.js";
-import { existsSync, unlinkSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createMemory } from "@sail/core";
 import { resolve } from "node:path";
-import { homedir } from "node:os";
-
-const SESSION_PATH = resolve(homedir(), ".sail", "sessions", "session-index.json");
+import { tmpdir } from "node:os";
 
 describe("Session management", () => {
+  const dbDir = mkdtempSync(resolve(tmpdir(), "sail-memory-test-"));
+  beforeAll(() => vi.stubEnv("SAIL_DB_PATH", resolve(dbDir, "memory.db")));
+  afterAll(() => {
+    vi.unstubAllEnvs();
+    rmSync(dbDir, { recursive: true, force: true });
+  });
+  let dir: string;
   beforeEach(() => {
-    // Clean session index before each test
-    if (existsSync(SESSION_PATH)) unlinkSync(SESSION_PATH);
+    dir = mkdtempSync(resolve(tmpdir(), "sail-session-test-"));
+    vi.stubEnv("SAIL_SESSION_DIR", dir);
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it("creates a session with UUID and threadId", () => {
@@ -46,9 +55,19 @@ describe("Session management", () => {
     expect(getSession("nonexistent")).toBeNull();
   });
 
-  it("forks a session with parent relationship", () => {
+  it("forks a session with its existing messages", async () => {
     const parent = createSession("Parent");
-    const child = forkSession(parent.id, "Fork");
+    const memory = createMemory();
+    await memory.createThread({ threadId: parent.threadId, resourceId: "default-user" });
+    await memory.saveMessages({ messages: [{
+      id: "parent-message", role: "user", type: "text", content: { format: 2, parts: [{ type: "text", text: "remember this" }] },
+      threadId: parent.threadId, resourceId: "default-user", createdAt: new Date(),
+    }] });
+    const child = await forkSession(parent.id, "Fork");
+    const history = await memory.recall({ threadId: child!.threadId, resourceId: "default-user" });
+    expect(history.messages).toHaveLength(1);
+    expect(history.messages[0].id).not.toBe("parent-message");
+    expect(history.messages[0].content.parts).toContainEqual({ type: "text", text: "remember this" });
     expect(child).toBeTruthy();
     expect(child!.parentId).toBe(parent.id);
 
@@ -83,7 +102,7 @@ describe("Session management", () => {
     expect(new Date(updated!.updatedAt).getTime()).toBeGreaterThanOrEqual(original);
   });
 
-  it("forkSession returns null for non-existent parent", () => {
-    expect(forkSession("nonexistent")).toBeNull();
+  it("forkSession returns null for non-existent parent", async () => {
+    expect(await forkSession("nonexistent")).toBeNull();
   });
 });

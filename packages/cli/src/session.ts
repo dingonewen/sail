@@ -1,5 +1,6 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { createMemory } from "@sail/core";
 import { randomUUID } from "node:crypto";
 import { getConfigDir } from "./config.js";
 
@@ -75,15 +76,24 @@ export function createSession(name?: string): SessionMeta {
 }
 
 /** Fork a session from an existing one (tree branching) */
-export function forkSession(parentId: string, name?: string): SessionMeta | null {
+export async function forkSession(parentId: string, name?: string): Promise<SessionMeta | null> {
+  const source = getSession(parentId);
+  if (!source) return null;
+
+  const threadId = randomUUID();
+  const memory = createMemory();
+  if (await memory.getThreadById({ threadId: source.threadId })) {
+    await memory.cloneThread({ sourceThreadId: source.threadId, newThreadId: threadId, title: name });
+  }
+  // An empty session has no stored thread until its first turn.
   const index = loadIndex();
-  const parent = index.sessions.find((s) => s.id === parentId);
+  const parent = index.sessions.find(s => s.id === source.id);
   if (!parent) return null;
 
   const session: SessionMeta = {
     id: randomUUID(),
     name: name || `${parent.name} (fork)`,
-    threadId: randomUUID(), // New thread starts fresh from fork point
+    threadId,
     parentId: parent.id,
     children: [],
     cwd: parent.cwd,

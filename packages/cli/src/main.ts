@@ -123,6 +123,9 @@ async function main() {
     }
   }
 
+  const fork = options.fork ? await forkSession(options.fork, options.name) : null;
+  if (options.fork && !fork) throw new Error(`Session not found: ${options.fork}`);
+
   // ---- Non-interactive mode (-p) ----
   if (options.print) {
     // Auto-approve in non-interactive mode (no user to prompt)
@@ -136,7 +139,7 @@ async function main() {
         resource: "default-user",
         thread: (options.session === false)
           ? undefined
-          : createSession(options.name).threadId,
+          : (fork ?? createSession(options.name)).threadId,
         maxSteps: 10,
       });
 
@@ -154,12 +157,8 @@ async function main() {
 
   // Determine session
   let session: ReturnType<typeof createSession> | null = null;
-  if (options.fork) {
-    session = forkSession(options.fork, options.name);
-    if (!session) {
-      console.error(c.red(`Session not found: ${options.fork}`));
-      process.exit(1);
-    }
+  if (fork) {
+    session = fork;
   } else if (options.resume) {
     console.log(c.subtext0("Recent sessions:"));
     const sessions = listSessions().slice(0, 10);
@@ -207,7 +206,7 @@ async function main() {
         const result = await promptApproval(tool.name, tool.args as Record<string, unknown>);
         renderer.startSpinner();
         if (result === "approve-all") {
-          controller.setAutoApprove(options.approve !== false);
+          controller.setAutoApprove(true);
           return true;
         }
         return result === "approve";
