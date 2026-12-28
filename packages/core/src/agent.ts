@@ -50,7 +50,16 @@ const READ_ONLY_TOOLS = new Set([
   "recall",
 ]);
 
-export async function getAgent(): Promise<Agent> {
+export async function getAgent(options: { textOnly?: boolean } = {}): Promise<Agent> {
+  if (options.textOnly) {
+    return new Agent({
+      id: "sail-chat",
+      name: "Sail",
+      instructions: "Answer using the conversation. You have no workspace or execution tools.",
+      model: process.env.SAIL_MODEL || "anthropic/claude-sonnet-4-6",
+      memory: createMemory(),
+    });
+  }
   if (_agent) return _agent;
 
   const workspace = createSailWorkspace();

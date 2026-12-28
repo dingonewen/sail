@@ -1,38 +1,31 @@
 import Fastify from "fastify";
-import cors from "@fastify/cors";
+import { timingSafeEqual } from "node:crypto";
 import fastifyStatic from "@fastify/static";
 import fastifySwagger from "@fastify/swagger";
 import fastifySwaggerUi from "@fastify/swagger-ui";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { autoApplyProvider, applyOtlp, loadConfig } from "@sail/core";
 import { JobQueue } from "./queue.js";
 import { chatRoutes } from "./routes/chat.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const PORT = parseInt(process.env.SAIL_API_PORT || "3000", 10);
-const HOST = process.env.SAIL_API_HOST || "0.0.0.0";
+const HOST = process.env.SAIL_API_HOST || "127.0.0.1";
 
-export async function buildServer() {
-  // ── Provider — auto-load from ~/.sail/config.json ──
-  // Reuses the same multi-provider config as the CLI — no need to
-  // set SAIL_MODEL or API keys manually.
-  const provider = autoApplyProvider();
-  const config = loadConfig();
-
+export async function buildServer(queue = new JobQueue()) {
+  const token = process.env.SAIL_API_TOKEN?.trim();
+  if (!token) throw new Error("Set SAIL_API_TOKEN before starting the API");
+  const expected = Buffer.from("Basic " + Buffer.from(`sail:${token}`).toString("base64"));
   const app = Fastify({ logger: true });
-
-  // OTLP (Logfire) is off by default. Set SAIL_OBSERVABILITY=file or =console to enable.
-  if (process.env.SAIL_OBSERVABILITY && process.env.SAIL_OBSERVABILITY !== "off") {
-    applyOtlp();
-    app.log.info(`Logfire enabled (endpoint: ${process.env.SAIL_OTLP_ENDPOINT || "?"})`);
-  } else {
-    app.log.info("Logfire disabled — set SAIL_OBSERVABILITY=file to enable");
-  }
-
-  // Allow all origins during development — tighten for production.
-  await app.register(cors, { origin: true });
+  app.addHook("onRequest", async (req, reply) => {
+    const supplied = Buffer.from(req.headers.authorization ?? "");
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      return reply.header("WWW-Authenticate", 'Basic realm="Sail"')
+        .code(401).send({ error: "Authentication required" });
+    }
+  });
+  app.addHook("onClose", () => queue.close());
 
   // ── Swagger / OpenAPI — http://localhost:3000/docs ──
   await app.register(fastifySwagger, {
@@ -48,14 +41,6 @@ export async function buildServer() {
     routePrefix: "/docs",
   });
 
-  // ── Queue (BullMQ producer) ──
-  const queue = new JobQueue();
-
-  // Worker is a separate process (packages/worker/). The API just enqueues
-  // jobs into Redis; the worker dequeues and processes them independently.
-
-  // ── Routes ──
-  // Inject queue into routes so they're testable with a mock.
   await app.register(chatRoutes(queue));
 
   // ── Static test pages — open http://localhost:3000/test/vanilla ──
@@ -77,7 +62,6 @@ export async function buildServer() {
 </style></head>
 <body>
   <h1>Sail API</h1>
-  <p>Provider: <strong>${provider?.name ?? "not configured"}</strong> (${process.env.SAIL_MODEL || "none"})</p>
   <p>Endpoints:</p>
   <ul>
     <li><code>POST /chat</code> — submit a message</li>
@@ -94,10 +78,6 @@ export async function buildServer() {
   app.get("/health", async () => ({
     status: "ok",
     pendingJobs: await queue.pendingCount(),
-    provider: provider
-      ? { id: provider.id, model: process.env.SAIL_MODEL }
-      : null,
-    savedProviders: Object.keys(config.providers),
   }));
 
   return app;
@@ -105,29 +85,7 @@ export async function buildServer() {
 
 // ── Start ──
 // Only start listening when this file is run directly (not imported for testing).
-const app = await buildServer();
-
-try {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const app = await buildServer();
   await app.listen({ port: PORT, host: HOST });
-
-  const provider = autoApplyProvider();
-  if (!provider) {
-    app.log.warn(
-      "No provider configured. Run 'sail' CLI first to set up a provider, " +
-      "or set SAIL_MODEL and API key env vars."
-    );
-  } else {
-    app.log.info(`Provider: ${provider.name} (${process.env.SAIL_MODEL})`);
-  }
-
-  app.log.info(`Sail API listening on http://${HOST}:${PORT}`);
-  app.log.info(`POST /chat            — submit a message (mode: chat, plan, or build)`);
-  app.log.info(`GET  /chat/:taskId    — poll for result`);
-  app.log.info(`GET  /docs             — Swagger UI`);
-  app.log.info(`GET  /test/test-*.html — vanilla JS & React test pages`);
-} catch (err) {
-  app.log.error(err);
-  process.exit(1);
 }
-
-export default app;

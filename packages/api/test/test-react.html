@@ -44,7 +44,7 @@
     const { useState, useEffect, useCallback, useRef } = React;
     const { createRoot } = ReactDOM;
 
-    const API = "http://localhost:3000";
+    const API = window.location.origin;
 
     function Stats({ jobs }) {
       return React.createElement("div", { className: "stats" },
@@ -127,6 +127,7 @@
               mode,
             }),
           });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const job = await res.json();
           setJobs(prev => ({ [job.taskId]: { ...job, prompt: text, mode }, ...prev }));
           setMessage("");
@@ -173,8 +174,7 @@
             React.createElement("label", null, "Mode"),
             React.createElement("select", { value: mode, onChange: e => setMode(e.target.value) },
               React.createElement("option", { value: "chat" }, "chat"),
-              React.createElement("option", { value: "plan" }, "plan"),
-              React.createElement("option", { value: "build" }, "build")
+              React.createElement("option", { value: "plan" }, "plan")
             )
           )
         ),

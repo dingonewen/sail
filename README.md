@@ -155,92 +155,36 @@ Save multiple providers, switch anytime:
 
 ### HTTP API
 
-Sail can run as a distributed HTTP API with a Redis-backed job queue. The API server accepts messages and enqueues them into Redis; a separate Worker process dequeues and executes them with `SailController`. Jobs from the same `conversationId` are never processed concurrently, even if multiple workers are deployed.
+When upgrading, stop the old workers before starting the new workers. Old workers can delete active leases.
 
-```
-                    ┌── Redis (BullMQ) ──┐
-                    │  job data, state    │
-                    └───▲────────────┬────┘
-                        │            │
-               enqueue  │            │ dequeue
-                        │            │
-  ┌──────────┐     ┌────┴─────┐  ┌──┴──────────┐
-  │  Client  │────→│  API     │  │  Worker(s)  │
-  │ (curl /  │     │ (Fastify)│  │ (SailController)
-  │  browser)│←────│  :3000   │  │ concurrency:1│
-  └──────────┘     └──────────┘  └──────┬───────┘
-   POST /chat      enqueue job         │
-   GET /chat/:id   poll status   ┌─────┴──────┐
-                                 │ LibSQL     │
-                                 │ (shared DB)│
-                                 └────────────┘
-```
+The HTTP service is for one trusted operator. Fastify authenticates every request with HTTP Basic (username `sail`, password `SAIL_API_TOKEN`). The operator can see all jobs. `userId` and `conversationId` are caller-supplied memory identifiers.
 
-All workers share the same LibSQL database via a Docker volume — any worker picking up job N+1 sees the complete conversation history and working memory from job N, regardless of which worker handled job N.
+The API enqueues work in Redis. Workers run a text-only agent with conversation memory. HTTP accepts `chat` and `plan` for questions about supplied text. Use the local CLI for repository access and builds.
 
-#### Docker Compose (recommended)
+#### Docker Compose
 
 ```bash
-docker compose up -d    # Redis + API + Worker, one command
+export SAIL_API_TOKEN="$(openssl rand -hex 32)"
+export SAIL_MODEL=openai/gpt-4o-mini
+# Set OPENAI_API_KEY in your environment for this example.
+docker compose up -d --build
 ```
 
-To scale workers (different sessions can process in parallel while same-session jobs stay sequential):
+Compose publishes the API on `127.0.0.1:3080`. Worker memory lives in the `worker-data` volume. Existing host CLI sessions and provider settings stay in the host profile. The API container only needs Redis and the API credential. Keep the endpoint local or use an authenticated TLS deployment for remote access.
 
 ```bash
-docker compose up -d --scale worker=3
-```
-
-#### Manual (for development)
-
-```bash
-# Start Redis, then:
-node packages/worker/dist/worker.js &    # worker process
-node packages/api/dist/server.js         # api process
-```
-
-#### Usage
-
-```bash
-curl -X POST http://localhost:3000/chat \
+curl -u "sail:$SAIL_API_TOKEN" http://127.0.0.1:3080/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "explain the auth module", "userId": "alice"}'
-# → {"taskId":"abc-123...","status":"queued"}
-
-curl http://localhost:3000/chat/abc-123
-# → {"taskId":"abc-123...","status":"done","result":"..."}
+  -d '{"message":"Summarize our discussion","conversationId":"demo"}'
+# Poll using the taskId returned above.
+curl -u "sail:$SAIL_API_TOKEN" http://127.0.0.1:3080/chat/TASK_ID
 ```
 
-| Route | Description |
-|---|---|
-| `POST /chat` | Submit a message (body: `message`, optional `userId`, `conversationId`, `mode`) |
-| `GET /chat/:taskId` | Poll for job status (`queued` → `running` → `done` / `failed`) |
-| `GET /docs` | Swagger UI |
-| `GET /test/test-vanilla.html` | Built-in vanilla JS test page |
-| `GET /test/test-react.html` | Built-in React test page |
+`GET /chat` lists jobs. `GET /chat/:taskId` reports queued, running, done or failed. Open `/docs` for the schema or `/test/test-vanilla.html` for a browser client.
 
-- **BullMQ + Redis** — job queue persists across restarts; API and Worker run as separate processes
-- **Sequential processing** — `concurrency: 1` ensures second job never interrupts the first
-- **Multi-worker scaling** — `docker compose up -d --scale worker=3` spawns multiple workers; Redis distributed locks per `conversationId` ensure same-session jobs stay sequential across all workers, while different sessions process in parallel
-- **Multi-user** — memory isolated per `userId`, conversation history per `conversationId`
-- **Observability** — OTLP traces in Logfire when `SAIL_OBSERVABILITY=file`; `~/.sail/config.json` must include an `otlp` block
-- **Zero config** — reuses `~/.sail/config.json` provider setup from the CLI
+For development, start Redis and run `node packages/worker/dist/worker.js` and `node packages/api/dist/server.js` in separate terminals. The manual API defaults to `127.0.0.1:3000`; the worker can load the CLI provider configuration.
 
-#### Prerequisites
-
-A `~/.sail/config.json` with a provider and optionally OTLP:
-
-```json
-{
-  "defaultProvider": "deepseek",
-  "providers": {
-    "deepseek": { "model": "deepseek/deepseek-v4-pro", "apiKey": "sk-..." }
-  },
-  "otlp": {
-    "apiKey": "pylf_v2_us_...",
-    "endpoint": "https://logfire-api.pydantic.dev/v1/traces"
-  }
-}
-```
+Workers use renewable Redis leases keyed by conversation ID. A contending job returns to the delayed queue. Different conversations can run in parallel with `docker compose up -d --scale worker=3`. Lease contention can reorder jobs within a conversation. Cancellation on lease loss is cooperative.
 
 ### Sessions
 

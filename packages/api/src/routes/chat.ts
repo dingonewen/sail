@@ -9,7 +9,7 @@ const postChatBody = {
     message: { type: "string", minLength: 1, description: "The message to send to the agent" },
     userId: { type: "string", description: "User identifier for memory isolation" },
     conversationId: { type: "string", description: "Conversation thread ID for multi-turn conversations" },
-    mode: { type: "string", enum: ["chat", "plan", "build"], description: "Agent mode" },
+    mode: { type: "string", enum: ["chat", "plan"], description: "Agent mode" },
   },
 } as const;
 
@@ -61,7 +61,7 @@ export function chatRoutes(queue: JobQueue): FastifyPluginAsync {
         message: string;
         userId?: string;
         conversationId?: string;
-        mode?: "chat" | "plan" | "build";
+        mode?: "chat" | "plan";
       };
 
       const input: CreateJobInput = {
@@ -82,7 +82,7 @@ export function chatRoutes(queue: JobQueue): FastifyPluginAsync {
     app.get("/chat/:taskId", {
       schema: {
         tags: ["chat"],
-        description: "Poll for a job's status and result. Jobs are processed sequentially — a second job never interrupts the first.",
+        description: "Poll for a job's status and result. Returns the current BullMQ job state.",
         params: {
           type: "object",
           required: ["taskId"],

@@ -20,7 +20,7 @@ interface JobData {
 const provider = autoApplyProvider();
 if (provider) {
   console.log(`Worker provider: ${provider.name} (${process.env.SAIL_MODEL})`);
-} else {
+} else if (!process.env.SAIL_MODEL) {
   console.warn("Worker: no provider configured. Set SAIL_MODEL and API key env vars.");
 }
 
@@ -35,6 +35,7 @@ const worker = new Worker<JobData>(
   "sail-chat",
   async (job, token) => {
     const { prompt, userId, conversationId, mode } = job.data;
+    if (mode === "build") throw new Error("Build mode requires the local Sail CLI");
     const lockKey = `sail:lock:${conversationId}`;
 
     const lease = await acquireLease(redis, lockKey);
@@ -46,8 +47,7 @@ const worker = new Worker<JobData>(
     try {
       console.log(`[worker] Processing ${job.id} (mode: ${mode})`);
 
-      const controller = new SailController();
-      controller.setAutoApprove(true);
+      const controller = new SailController({ textOnly: true });
       controller.switchMode(mode || "chat");
 
       let accumulated = "";

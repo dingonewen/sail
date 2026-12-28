@@ -13,18 +13,12 @@ services:
       context: .
       dockerfile: Dockerfile.api
     ports:
-      - "0.0.0.0:3080:3000"
+      - "127.0.0.1:3080:3000"
     environment:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - SAIL_MODEL=${SAIL_MODEL:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
-      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
-      - SAIL_OBSERVABILITY=${SAIL_OBSERVABILITY:-file}
-    volumes:
-      - ~/.sail:/root/.sail
+      - SAIL_API_HOST=0.0.0.0
+      - SAIL_API_TOKEN=${SAIL_API_TOKEN:?Set SAIL_API_TOKEN}
     depends_on:
       redis:
         condition: service_healthy
@@ -43,10 +37,11 @@ services:
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - SAIL_OBSERVABILITY=${SAIL_OBSERVABILITY:-file}
     volumes:
-      - ~/.sail:/root/.sail
+      - worker-data:/root/.sail
     depends_on:
       redis:
         condition: service_healthy
 
 volumes:
   redis-data:
+  worker-data:

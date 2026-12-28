@@ -14,7 +14,7 @@ export interface CreateJobInput {
   userId?: string;
   conversationId?: string;
   prompt: string;
-  mode?: "chat" | "plan" | "build";
+  mode?: "chat" | "plan";
 }
 
 const REDIS_HOST = process.env.REDIS_HOST || "localhost";

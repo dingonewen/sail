@@ -44,7 +44,7 @@
   <div class="row">
     <div><label>User ID</label><input id="uid" placeholder="anonymous" /></div>
     <div><label>Conversation ID</label><input id="cid" placeholder="auto-generated" /></div>
-    <div style="flex:0 0 120px"><label>Mode</label><select id="mode"><option>chat</option><option>plan</option><option>build</option></select></div>
+    <div style="flex:0 0 120px"><label>Mode</label><select id="mode"><option>chat</option><option>plan</option></select></div>
   </div>
 
   <button id="sendBtn">Send</button>
@@ -58,7 +58,7 @@
   <div id="jobList"></div>
 
   <script>
-    const API = "http://localhost:3000";
+    const API = window.location.origin;
     const jobs = {}; // taskId → job
 
     document.getElementById("sendBtn").addEventListener("click", send);
@@ -83,6 +83,7 @@
             mode: document.getElementById("mode").value,
           }),
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const job = await res.json();
         jobs[job.taskId] = { ...job, prompt: msg, mode: document.getElementById("mode").value, createdAt: Date.now() };
         document.getElementById("msg").value = "";

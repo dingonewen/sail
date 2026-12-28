@@ -35,7 +35,7 @@ export interface StreamCallbacks {
 }
 
 export class SailController {
-  constructor(private readonly options: { allowedTools?: string[]; excludedTools?: string[] } = {}) {}
+  constructor(private readonly options: { textOnly?: boolean; allowedTools?: string[]; excludedTools?: string[] } = {}) {}
 
   private currentMode: AgentMode = "chat";
   private autoApprove = false;
@@ -121,7 +121,7 @@ export class SailController {
     let textLen = 0;
 
     try {
-      const agent = await getAgent();   // get supervisor
+      const agent = await getAgent(this.options);   // get supervisor
       const mastraStream = await agent.stream(fullPrompt, {
         untilIdle: true,
         abortSignal: options.abortSignal,
@@ -201,7 +201,7 @@ export class SailController {
     setTraceId(threadId);
     const t0 = Date.now();
 
-    const agent = await getAgent();
+    const agent = await getAgent(this.options);
     const result = await agent.generate(fullPrompt, {
       hooks: this.toolHooks(),
       memory: { resource, thread: threadId },
