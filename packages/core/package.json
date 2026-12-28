@@ -19,9 +19,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mastra/core": "latest",
-    "@mastra/libsql": "latest",
-    "@mastra/memory": "latest",
+    "@mastra/core": "1.51.0",
+    "@mastra/libsql": "1.16.0",
+    "@mastra/memory": "1.23.0",
     "typescript-language-server": "^5.3.0",
     "vscode-jsonrpc": "^9.0.1",
     "vscode-languageserver-protocol": "^3.18.2",
