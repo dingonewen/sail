@@ -6,11 +6,6 @@
 
 ---
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/dingonewen/sail/main/install.sh | sh
-sail "fix the auth bug"
-```
-
 ## Architecture
 
 Sail is built on **[Mastra](https://mastra.ai)** as the agent runtime. All core capabilities — agent loop, tools, sandbox, memory, subagents — come from Mastra, not hand-rolled.
@@ -27,10 +22,12 @@ User → CLI (args, config, sessions)
 
 ## Quick Start (from source)
 
+Requires Node.js 22 or later and pnpm.
+
 ```bash
 git clone https://github.com/dingonewen/sail.git
 cd sail
-pnpm install && pnpm build
+bash install.sh
 node packages/cli/dist/main.js
 ```
 
@@ -41,8 +38,6 @@ node packages/cli/dist/main.js "explain the auth module"
 ```
 
 Switch provider anytime with `/login`.
-
-> `npm install -g sail` is planned once the package is published to npm.
 
 ## Features
 
