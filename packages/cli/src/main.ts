@@ -131,40 +131,11 @@ async function main() {
   const fork = options.fork ? await forkSession(options.fork, options.name) : null;
   if (options.fork && !fork) throw new Error(`Session not found: ${options.fork}`);
 
-  // ---- Non-interactive mode (-p) ----
-  if (options.print) {
-    // Auto-approve in non-interactive mode (no user to prompt)
-    controller.setAutoApprove(options.approve !== false);
-    const prompt = messages.join(" ") || "Hello";
-    const fullPrompt = contextPrefix + prompt;
-    console.log(c.subtext0("Thinking..."));
-
-    try {
-      const response = await controller.generate(fullPrompt, {
-        resource: "default-user",
-        thread: noSession
-          ? false
-          : (fork ?? createSession(options.name)).threadId,
-        maxSteps: 10,
-      });
-
-      console.log(response.text);
-    } catch (error) {
-      console.error(c.red("Error:"), error);
-      process.exit(1);
-    }
-    await flushObservability();
-    process.exit(0);
-  }
-
-  // ---- Interactive mode ----
-  const prompt = messages.join(" ");
-
   // Determine session
   let session: ReturnType<typeof createSession> | null = null;
   if (fork) {
     session = fork;
-  } else if (options.resume) {
+  } else if (options.resume && !options.print) {
     console.log(c.subtext0("Recent sessions:"));
     const sessions = listSessions().slice(0, 10);
     for (const s of sessions) {
@@ -184,7 +155,7 @@ async function main() {
         c.peach("No previous session found. Starting a new one.")
       );
       session = createSession(options.name);
-    } else {
+    } else if (!options.print) {
       console.log(c.subtext0(`Continuing session: ${session.name}`));
     }
   } else if (options.session) {
@@ -194,6 +165,32 @@ async function main() {
     }
   } else {
     session = noSession ? null : createSession(options.name);
+  }
+
+  const prompt = messages.join(" ");
+
+  // ---- Non-interactive mode (-p) ----
+  if (options.print) {
+    // Auto-approve in non-interactive mode (no user to prompt)
+    controller.setAutoApprove(options.approve !== false);
+    const fullPrompt = contextPrefix + (prompt || "Hello");
+    console.log(c.subtext0("Thinking..."));
+
+    try {
+      const response = await controller.generate(fullPrompt, {
+        resource: "default-user",
+        thread: session?.threadId ?? false,
+        maxSteps: 10,
+      });
+
+      console.log(response.text);
+      if (session) touchSession(session.id);
+    } catch (error) {
+      console.error(c.red("Error:"), error);
+      process.exit(1);
+    }
+    await flushObservability();
+    process.exit(0);
   }
 
   // Re-read config after possible setup wizard
