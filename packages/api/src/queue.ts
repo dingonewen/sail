@@ -86,6 +86,7 @@ export class JobQueue {
 
     return {
       taskId,
+      conversationId: data.conversationId,
       status: "queued" as JobStatus,
     };
   }

@@ -182,6 +182,8 @@ curl -u "sail:$SAIL_API_TOKEN" http://127.0.0.1:3080/chat/TASK_ID
 
 `GET /chat` lists jobs. `GET /chat/:taskId` reports queued, running, done or failed. Open `/docs` for the schema or `/test/test-vanilla.html` for a browser client.
 
+`POST /chat` returns both `taskId` and `conversationId`. If you omit the conversation ID, Sail generates one. Send that ID in subsequent requests to continue the conversation.
+
 For development, start Redis and run `node packages/worker/dist/worker.js` and `node packages/api/dist/server.js` in separate terminals. The manual API defaults to `127.0.0.1:3000`; the worker can load the CLI provider configuration.
 
 Workers use renewable Redis leases keyed by conversation ID. A contending job returns to the delayed queue. Different conversations can run in parallel with `docker compose up -d --scale worker=3`. Lease contention can reorder jobs within a conversation. Cancellation on lease loss is cooperative.

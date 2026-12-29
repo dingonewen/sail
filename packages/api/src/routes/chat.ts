@@ -22,6 +22,7 @@ const postChatResponse = {
     type: "object",
     properties: {
       taskId: { type: "string" },
+      conversationId: { type: "string", description: "Reuse this ID when sending a follow-up message" },
       status: { type: "string" },
     },
   },
@@ -56,7 +57,7 @@ export function chatRoutes(queue: JobQueue): FastifyPluginAsync {
     app.post("/chat", {
       schema: {
         tags: ["chat"],
-        description: "Submit a message to the agent. Returns a taskId immediately — the agent processes the message asynchronously.",
+        description: "Submit a message to the agent. Returns a task ID for polling and a conversation ID for follow-up messages.",
         body: postChatBody,
         response: postChatResponse,
       },
@@ -79,6 +80,7 @@ export function chatRoutes(queue: JobQueue): FastifyPluginAsync {
 
       reply.code(201).send({
         taskId: job.taskId,
+        conversationId: job.conversationId,
         status: job.status,
       });
     });
