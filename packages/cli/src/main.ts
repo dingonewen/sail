@@ -46,6 +46,11 @@ const options = program.opts();
 const messages = program.args;
 
 async function main() {
+  const noSession = options.session === false;
+  if (noSession && (options.fork || options.continue)) {
+    throw new Error("--no-session cannot be combined with --fork or --continue");
+  }
+
   // --list-models
   if (options.listModels !== undefined) {
     console.log(
@@ -137,8 +142,8 @@ async function main() {
     try {
       const response = await controller.generate(fullPrompt, {
         resource: "default-user",
-        thread: (options.session === false)
-          ? undefined
+        thread: noSession
+          ? false
           : (fork ?? createSession(options.name)).threadId,
         maxSteps: 10,
       });
@@ -188,7 +193,7 @@ async function main() {
       session = createSession(options.name);
     }
   } else {
-    session = (options.session === false) ? null : createSession(options.name);
+    session = noSession ? null : createSession(options.name);
   }
 
   // Re-read config after possible setup wizard
@@ -231,7 +236,7 @@ async function main() {
       renderer.startSpinner();
       await controller.stream(initialPrompt, {
         resource: "default-user",
-        thread: session?.threadId,
+        thread: session?.threadId ?? false,
         ...streamOpts(),
       });
 
@@ -288,7 +293,7 @@ async function main() {
         renderer.startSpinner();
         await controller.stream(input, {
           resource: "default-user",
-          thread: session?.threadId,
+          thread: session?.threadId ?? false,
           ...streamOpts(),
         });
         console.log();
@@ -503,6 +508,10 @@ async function main() {
       }
 
       case "sessions": {
+        if (noSession && args[0]) {
+          console.log(c.peach("Session switching is disabled with --no-session."));
+          break;
+        }
         const sessions = listSessions().slice(0, 10);
         if (args[0]) {
           // /sessions <number> — switch to that session

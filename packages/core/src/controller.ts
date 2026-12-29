@@ -97,7 +97,7 @@ export class SailController {
     options: {
       abortSignal?: AbortSignal;
       resource?: string;
-      thread?: string;
+      thread?: string | false;
       maxSteps?: number;
     } & StreamCallbacks = {}
   ) {
@@ -125,7 +125,7 @@ export class SailController {
       const mastraStream = await agent.stream(fullPrompt, {
         untilIdle: true,
         abortSignal: options.abortSignal,
-        memory: { resource, thread: threadId },
+        memory: thread === false ? undefined : { resource, thread: threadId },
         maxSteps,
         toolCallConcurrency: 5,
         hooks: this.toolHooks(onApprovalRequired),
@@ -188,7 +188,7 @@ export class SailController {
     prompt: string,
     options: {
       resource?: string;
-      thread?: string;
+      thread?: string | false;
       maxSteps?: number;
     } = {}
   ) {
@@ -206,7 +206,7 @@ export class SailController {
     const agent = await getAgent(this.options);
     const result = await agent.generate(fullPrompt, {
       hooks: this.toolHooks(),
-      memory: { resource, thread: threadId },
+      memory: thread === false ? undefined : { resource, thread: threadId },
       maxSteps,
     });
 

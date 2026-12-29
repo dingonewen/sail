@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
+import { LibSQLStore } from "@mastra/libsql";
+import { Memory } from "@mastra/memory";
 import { z } from "zod";
 import { SailController } from "../src/controller.js";
 
@@ -9,6 +11,47 @@ const { stream, generate } = vi.hoisted(() => ({
   generate: vi.fn().mockResolvedValue({ text: "" }),
 }));
 vi.mock("../src/agent.js", () => ({ getAgent: async () => ({ stream, generate }) }));
+
+it("keeps ephemeral streamed and generated turns out of LibSQL", async () => {
+  const storage = new LibSQLStore({ id: "test-memory", url: ":memory:" });
+  const memory = new Memory({ storage });
+  const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+  const agent = new Agent({
+    id: "test-ephemeral", name: "test-ephemeral", instructions: "test", memory,
+    model: {
+      specificationVersion: "v2", provider: "test", modelId: "test", supportedUrls: {},
+      doGenerate: async () => ({
+        content: [{ type: "text", text: "reply" }],
+        finishReason: "stop", usage, warnings: [],
+      }),
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+            controller.enqueue({ type: "text-start", id: "one" });
+            controller.enqueue({ type: "text-delta", id: "one", delta: "reply" });
+            controller.enqueue({ type: "text-end", id: "one" });
+            controller.enqueue({ type: "finish", finishReason: "stop", usage });
+            controller.close();
+          },
+        }),
+      }),
+    },
+  });
+  try {
+    stream.mockImplementationOnce((prompt, options) => agent.stream(prompt, options));
+    generate.mockImplementationOnce((prompt, options) => agent.generate(prompt, options));
+    const controller = new SailController();
+    const onTextChunk = vi.fn();
+    await controller.stream("private streamed prompt", { thread: false, onTextChunk });
+    expect(onTextChunk).toHaveBeenCalledWith("reply");
+    const response = await controller.generate("private generated prompt", { thread: false });
+    expect(response.text).toBe("reply");
+    expect((await memory.listThreads({ filter: { resourceId: "default-user" } })).threads).toEqual([]);
+  } finally {
+    await storage.close();
+  }
+});
 
 it("reports a model stream error after partial output instead of finishing successfully", async () => {
   const failure = new Error("Model stream interrupted");
