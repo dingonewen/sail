@@ -86,13 +86,19 @@ export async function getAgent(options: { textOnly?: boolean } = {}): Promise<Ag
           resourceId,
           vectorSearchString: params.query,
           perPage: params.limit,
-          page: 1,
+          page: 0,
         });
         const messages = result?.messages ?? [];
         if (messages.length === 0) return { results: "No relevant past messages found." };
         return {
           results: messages
-            .map((m: any) => `[${m.role}] ${(m.content ?? m.text ?? "").slice(0, 500)}`)
+            .map(({ role, content }) => {
+              const text = content.parts
+                .filter(part => part.type === "text")
+                .map(part => part.text)
+                .join("\n") || content.content || "";
+              return `[${role}] ${text.slice(0, 500)}`;
+            })
             .join("\n---\n"),
         };
       } catch (e: any) {
