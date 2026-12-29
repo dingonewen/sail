@@ -100,10 +100,18 @@ async function main() {
     }
   }
 
+  const { agentsMd, systemPrompt } = options.contextFiles === false
+    ? { agentsMd: [], systemPrompt: null }
+    : loadContextFiles(process.cwd());
+  const contextPrefix = agentsMd.length > 0
+    ? "<project-context>\n" + agentsMd.join("\n\n") + "\n</project-context>\n\n"
+    : "";
+
   const toolNames = (value?: string) => value?.split(",").map(name => name.trim());
   const controller = new SailController({
     allowedTools: toolNames(options.tools),
     excludedTools: toolNames(options.excludeTools),
+    systemPrompt: systemPrompt ?? undefined,
   });
 
   // Wire approval flags
@@ -113,19 +121,6 @@ async function main() {
   // Wire observability flag
   if (options.obs) {
     process.env.SAIL_OBSERVABILITY = options.obs;
-  }
-
-  // Load context files unless disabled
-  let contextPrefix = "";
-  if (options.contextFiles !== false) {
-    const { agentsMd, systemPrompt } = loadContextFiles(process.cwd());
-    if (agentsMd.length > 0) {
-      contextPrefix =
-        "<project-context>\n" + agentsMd.join("\n\n") + "\n</project-context>\n\n";
-    }
-    if (systemPrompt) {
-      process.env.SAIL_APPEND_SYSTEM = systemPrompt;
-    }
   }
 
   const fork = options.fork ? await forkSession(options.fork, options.name) : null;
@@ -288,7 +283,7 @@ async function main() {
       try {
         console.log();
         renderer.startSpinner();
-        await controller.stream(input, {
+        await controller.stream(contextPrefix + input, {
           resource: "default-user",
           thread: session?.threadId ?? false,
           ...streamOpts(),

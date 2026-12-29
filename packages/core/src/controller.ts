@@ -35,7 +35,12 @@ export interface StreamCallbacks {
 }
 
 export class SailController {
-  constructor(private readonly options: { textOnly?: boolean; allowedTools?: string[]; excludedTools?: string[] } = {}) {}
+  constructor(private readonly options: {
+    textOnly?: boolean;
+    allowedTools?: string[];
+    excludedTools?: string[];
+    systemPrompt?: string;
+  } = {}) {}
 
   private currentMode: AgentMode = "chat";
   private autoApprove = false;
@@ -92,6 +97,11 @@ export class SailController {
     return `${modeInstructions}\n\n${userPrompt}`;
   }
 
+  private systemContext() {
+    const { systemPrompt } = this.options;
+    return systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : undefined;
+  }
+
   async stream(
     prompt: string,
     options: {
@@ -125,6 +135,7 @@ export class SailController {
       const mastraStream = await agent.stream(fullPrompt, {
         untilIdle: true,
         abortSignal: options.abortSignal,
+        context: this.systemContext(),
         memory: thread === false ? undefined : { resource, thread: threadId },
         maxSteps,
         toolCallConcurrency: 5,
@@ -206,6 +217,7 @@ export class SailController {
     const agent = await getAgent(this.options);
     const result = await agent.generate(fullPrompt, {
       hooks: this.toolHooks(),
+      context: this.systemContext(),
       memory: thread === false ? undefined : { resource, thread: threadId },
       maxSteps,
     });
