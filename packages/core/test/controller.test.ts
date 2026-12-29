@@ -10,6 +10,39 @@ const { stream, generate } = vi.hoisted(() => ({
 }));
 vi.mock("../src/agent.js", () => ({ getAgent: async () => ({ stream, generate }) }));
 
+it("reports a model stream error after partial output instead of finishing successfully", async () => {
+  const failure = new Error("Model stream interrupted");
+  const agent = new Agent({
+    id: "test-stream", name: "test-stream", instructions: "test",
+    model: {
+      specificationVersion: "v2", provider: "test", modelId: "test", supportedUrls: {},
+      doGenerate: async () => { throw new Error("Unexpected non-streaming request"); },
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+            controller.enqueue({ type: "text-start", id: "one" });
+            controller.enqueue({ type: "text-delta", id: "one", delta: "Partial response" });
+            controller.enqueue({ type: "text-end", id: "one" });
+            controller.enqueue({ type: "error", error: failure });
+            controller.close();
+          },
+        }),
+      }),
+    },
+  });
+  stream.mockImplementationOnce((prompt, options) => agent.stream(prompt, options));
+  const onTextChunk = vi.fn();
+  const onFinish = vi.fn();
+  const onError = vi.fn();
+
+  await expect(new SailController().stream("hi", { onTextChunk, onFinish, onError }))
+    .rejects.toThrow(failure.message);
+  expect(onTextChunk).toHaveBeenCalledWith("Partial response");
+  expect(onFinish).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalledWith(failure);
+});
+
 it("returns a denied tool result and allows the turn to continue", async () => {
   const controller = new SailController();
   await controller.stream("hi", { onApprovalRequired: async () => false });

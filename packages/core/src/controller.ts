@@ -168,6 +168,8 @@ export class SailController {
         textLen += chunk.length;
         onTextChunk?.(chunk);
       }
+      // Mastra's text-only stream filters out model error events.
+      if (mastraStream.error) throw mastraStream.error;
 
       // Emit a content-rich span with full prompt and response
       recordModelTurn("content", fullResponse.length, undefined, undefined, fullPrompt, fullResponse);
