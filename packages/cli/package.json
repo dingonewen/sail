@@ -18,7 +18,8 @@
     "@sail/core": "workspace:*",
     "@sail/tui": "workspace:*",
     "chalk": "^5.6.2",
-    "commander": "^15.0.0"
+    "commander": "^15.0.0",
+    "libsql": "0.5.29"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

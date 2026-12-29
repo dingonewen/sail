@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, beforeAll, vi } from "vitest";
 import { createSession, getSession, forkSession, listSessions, touchSession, getLastSession, type SessionMeta } from "../src/session.js";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createMemory } from "@sail/core";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -34,6 +34,28 @@ describe("Session management", () => {
   it("creates a session with auto-generated name", () => {
     const s = createSession();
     expect(s.name).toBe("Untitled");
+  });
+
+  it("imports existing session metadata before the first database update", () => {
+    const legacy = {
+      id: "legacy-id",
+      name: "Legacy session",
+      threadId: "legacy-thread",
+      parentId: null,
+      children: [],
+      cwd: dir,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    writeFileSync(resolve(dir, "session-index.json"), JSON.stringify({
+      sessions: [legacy],
+      lastSessionId: legacy.id,
+    }));
+
+    expect(getLastSession()).toEqual(legacy);
+    const created = createSession("New session");
+    expect(listSessions()).toEqual([created, legacy]);
+    expect(getLastSession()).toEqual(created);
   });
 
   it("retrieves a session by exact ID", () => {

@@ -187,6 +187,8 @@ Workers use renewable Redis leases keyed by conversation ID. A contending job re
 
 Sessions form a tree. A fork copies the parent thread’s current message history into an independent thread and records its parent in the session tree.
 
+The CLI stores session metadata in `session-index.db` in the session directory. The first write imports any existing `session-index.json` and leaves that file as a backup. Close older Sail processes before upgrading so all writers use the same index.
+
 ```
 ● abc12345  Add login feature         Jul 14
   ├─ def67890  (fork) Use JWT instead  Jul 14

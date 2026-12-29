@@ -63,6 +63,9 @@ importers:
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      libsql:
+        specifier: 0.5.29
+        version: 0.5.29
     devDependencies:
       '@types/node':
         specifier: ^26.1.1
