@@ -97,6 +97,7 @@ Sail auto-generates tools from Mastra's workspace — filesystem, sandbox, searc
 - Compaction uses the same model as the agent
 - Embedder auto-detected from provider (OpenAI → text-embedding-3-small, Google → gemini-embedding-001)
 - Disable semantic recall with `SAIL_SEMANTIC_RECALL=false`
+- Switching models keeps your local conversation history available to the new model. Observational memory follows the new model, and semantic recall is enabled only when its provider has a configured embedder.
 - **Agent-initiated memory tools** — `recall` searches past conversations across threads; `retain` saves facts for future sessions. Both available to reviewer/explorer
 
 ### Human-in-the-Loop

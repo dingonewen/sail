@@ -5,6 +5,11 @@ import { homedir } from "node:os";
 import { mkdirSync, existsSync } from "node:fs";
 
 let _memory: Memory | null = null;
+let backing: { path: string; storage: LibSQLStore; vector?: LibSQLVector } | undefined;
+
+export function resetMemory(): void {
+  _memory = null;
+}
 
 /** Map chat provider → embedding model (same API key, no extra config) */
 function resolveEmbedder(): string | undefined {
@@ -25,26 +30,30 @@ export function createMemory(): Memory {
 
   const dbPath =
     process.env.SAIL_DB_PATH || resolve(homedir(), ".sail", "sail.db");
-  const vectorPath = dbPath.replace(/\.db$/, "-vectors.db");
-  const dbDir = dirname(dbPath);
-  if (!existsSync(dbDir)) {
-    mkdirSync(dbDir, { recursive: true });
+  const embedder = resolveEmbedder();
+  const semanticRecall = !!embedder && process.env.SAIL_SEMANTIC_RECALL !== "false";
+
+  if (backing?.path !== dbPath) {
+    const dbDir = dirname(dbPath);
+    if (!existsSync(dbDir)) {
+      mkdirSync(dbDir, { recursive: true });
+    }
+    backing = {
+      path: dbPath,
+      storage: new LibSQLStore({ id: "sail-memory", url: `file:${dbPath}` }),
+    };
+  }
+  if (semanticRecall) {
+    backing.vector ??= new LibSQLVector({
+      id: "sail-vector",
+      url: `file:${dbPath.replace(/\.db$/, "-vectors.db")}`,
+    });
   }
 
-  const embedder = resolveEmbedder();
-  const semanticRecall = embedder &&
-    process.env.SAIL_SEMANTIC_RECALL !== "false";
-
   _memory = new Memory({
-    storage: new LibSQLStore({
-      id: "sail-memory",
-      url: `file:${dbPath}`,
-    }),
-    ...(semanticRecall && embedder ? {
-      vector: new LibSQLVector({
-        id: "sail-vector",
-        url: `file:${vectorPath}`,
-      }),
+    storage: backing.storage,
+    ...(semanticRecall ? {
+      vector: backing.vector,
       embedder,
     } : {}),
     options: {
@@ -63,7 +72,7 @@ export function createMemory(): Memory {
       // Auto-detects embedding model from the user's configured provider.
       // Uses the same API key — no extra configuration needed.
       // Disable with SAIL_SEMANTIC_RECALL=false
-      semanticRecall: semanticRecall && embedder ? {
+      semanticRecall: semanticRecall ? {
         topK: 4,
         scope: "resource",
         messageRange: { before: 1, after: 1 },

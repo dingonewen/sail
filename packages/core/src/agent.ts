@@ -2,7 +2,7 @@ import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { createWorkspaceTools } from "@mastra/core/workspace";
 import { z } from "zod";
-import { createMemory } from "./memory.js";
+import { createMemory, resetMemory } from "./memory.js";
 import { createSailWorkspace } from "./workspace.js";
 import { createSubagents } from "./subagents.js";
 
@@ -11,6 +11,7 @@ let _agent: Agent | null = null;
 /** Reset the cached agent so it picks up new env vars (model/provider). */
 export function resetAgent(): void {
   _agent = null;
+  resetMemory();
 }
 
 const webFetchTool = createTool({
