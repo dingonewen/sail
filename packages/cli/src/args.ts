@@ -1,20 +1,5 @@
 import { Command } from "commander";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
-interface PackageJson {
-  version: string;
-  description: string;
-}
-
-let version = "0.2.0";
-try {
-  const pkgPath = resolve(import.meta.dirname, "..", "package.json");
-  const pkg: PackageJson = JSON.parse(readFileSync(pkgPath, "utf-8"));
-  version = pkg.version;
-} catch {
-  // Use default version
-}
+import pkg from "../package.json" with { type: "json" };
 
 export function parseArgs(argv: string[]) {
   const program = new Command();
@@ -22,7 +7,7 @@ export function parseArgs(argv: string[]) {
   program
     .name("sail")
     .description("AI coding assistant with read, bash, edit, write tools")
-    .version(version)
+    .version(pkg.version)
     .argument(
       "[messages...]",
       "Initial prompt or messages to send to the agent"

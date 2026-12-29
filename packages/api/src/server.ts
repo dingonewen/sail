@@ -5,6 +5,7 @@ import fastifySwagger from "@fastify/swagger";
 import fastifySwaggerUi from "@fastify/swagger-ui";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 import { JobQueue } from "./queue.js";
 import { chatRoutes } from "./routes/chat.js";
 
@@ -33,7 +34,7 @@ export async function buildServer(queue = new JobQueue()) {
       info: {
         title: "Sail API",
         description: "Async job queue wrapping the Sail coding agent",
-        version: "0.1.0",
+        version: pkg.version,
       },
     },
   });
