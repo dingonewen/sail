@@ -6,7 +6,11 @@ const postChatBody = {
   type: "object",
   required: ["message"],
   properties: {
-    message: { type: "string", minLength: 1, description: "The message to send to the agent" },
+    message: {
+      type: "string",
+      pattern: "\\S",
+      description: "The message to send to the agent, with at least one non-whitespace character",
+    },
     userId: { type: "string", description: "User identifier for memory isolation" },
     conversationId: { type: "string", description: "Conversation thread ID for multi-turn conversations" },
     mode: { type: "string", enum: ["chat", "plan"], description: "Agent mode" },

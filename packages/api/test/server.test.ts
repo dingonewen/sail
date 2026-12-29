@@ -21,7 +21,10 @@ it("checks credentials before queue access and accepts an authenticated submissi
     expect((await app.inject({ url: "/chat" })).statusCode).toBe(401);
     expect(enqueue).not.toHaveBeenCalled();
     const headers = { authorization: "Basic " + Buffer.from("sail:test-secret").toString("base64") };
-    expect((await app.inject({ ...request, headers })).statusCode).toBe(201);
+    expect((await app.inject({ ...request, headers, payload: { message: " \t\n " } })).statusCode).toBe(400);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect((await app.inject({ ...request, headers, payload: { message: "  hello  " } })).statusCode).toBe(201);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ prompt: "hello" }));
     expect((await app.inject({ ...request, headers, payload: { message: "hello", mode: "build" } })).statusCode).toBe(400);
     expect(enqueue).toHaveBeenCalledTimes(1);
   } finally {
